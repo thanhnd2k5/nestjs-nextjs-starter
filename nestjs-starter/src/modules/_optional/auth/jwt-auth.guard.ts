@@ -23,10 +23,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return super.canActivate(context);
   }
 
-  handleRequest<TUser = AuthenticatedUser>(
-    err: Error | null,
-    user: TUser | false,
-  ): TUser {
+  handleRequest<TUser = AuthenticatedUser>(err: Error | null, user: TUser | false): TUser {
     if (err || !user) {
       throw err || new UnauthorizedException();
     }

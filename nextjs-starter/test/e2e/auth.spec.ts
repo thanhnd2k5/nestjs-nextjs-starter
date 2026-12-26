@@ -15,7 +15,10 @@ function mockAuthApi(page: import('@playwright/test').Page) {
 
     if (url.includes('/auth/login') && route.request().method() === 'POST') {
       await route.fulfill({
-        status: 200,
+        status: 201,
+        headers: {
+          'Set-Cookie': 'refresh_token_v2=mock-session; HttpOnly; Path=/auth; SameSite=Lax',
+        },
         contentType: 'application/json',
         body: JSON.stringify({ success: true, data: { accessToken: 'test-token' } }),
       });
@@ -23,8 +26,8 @@ function mockAuthApi(page: import('@playwright/test').Page) {
     }
 
     if (url.includes('/auth/refresh') && route.request().method() === 'POST') {
-      const cookieHeader = route.request().headers()['cookie'] ?? '';
-      if (!cookieHeader.includes('auth_session=')) {
+      const cookieHeader = (await route.request().headerValue('cookie')) ?? '';
+      if (!cookieHeader.includes('refresh_token_v2=')) {
         await route.fulfill({
           status: 401,
           contentType: 'application/json',
@@ -53,7 +56,7 @@ function mockAuthApi(page: import('@playwright/test').Page) {
       return;
     }
 
-    await route.continue();
+    await route.fulfill({ status: 404 });
   });
 }
 

@@ -1,0 +1,53 @@
+# Disposable CI stack. No host ports, external volumes or application secrets.
+x-app: &app
+  environment:
+    FEATURE_PRISMA: 'true'
+    FEATURE_REDIS: 'true'
+    FEATURE_BULLMQ: 'true'
+    FEATURE_AUTH: 'true'
+    JWT_ACCESS_SECRET: fixture-for-local-container-tests-only-aaa
+    ENCRYPTION_SECRET: fixture-for-local-container-tests-only-bbb
+    REDIS_URL: redis://redis:6379
+    DATABASE_URL: postgresql://postgres:postgres@db:5432/starter
+  depends_on:
+    migrate:
+      condition: service_completed_successfully
+    redis:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: starter
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres, -d, starter]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  redis:
+    image: redis:7-alpine
+    tmpfs: [/data]
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+  migrate:
+    image: starter2-check:migrator
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/starter
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *app
+    image: starter2-check:api
+  second:
+    <<: *app
+    image: starter2-check:api
+  worker:
+    <<: *app
+    image: starter2-check:worker

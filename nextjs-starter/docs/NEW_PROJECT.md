@@ -2,19 +2,9 @@
 
 Use when cloning `nextjs-starter` for a new frontend project.
 
-## 1. Clone and rename
+## 1. Create a repository
 
-```bash
-git clone <nextjs-starter-url> my-web
-cd my-web
-rm -rf .git
-git init
-```
-
-Update in `.env` and `package.json`:
-
-- `APP_NAME`
-- `APP_VERSION`
+Copy this directory including hidden configuration files to a new repository. Update the package name, APP_NAME and APP_VERSION.
 
 ## 2. Choose features
 
@@ -70,12 +60,12 @@ Add strings to `src/messages/vi.json` and `src/messages/en.json`.
 - [ ] Set `FEATURE_AUTH=true` if using authentication
 - [ ] Set `NODE_ENV=production`
 - [ ] Verify build: `pnpm run validate`
-- [ ] Deploy; confirm `/vi` loads and API health check works
+- [ ] Deploy and confirm `/vi` loads and API health check works
 
 ## Do not modify (extend instead)
 
 - `lib/api-client.ts`
-- `middleware.ts` (extend via `routes.ts`)
+- `proxy.ts` (extend via `routes.ts`)
 - `config/env.schema.ts` — add new env vars here with validation
 
 Map domain API errors to UI messages in `messages/*.json` under `errors`.

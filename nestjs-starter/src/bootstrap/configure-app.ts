@@ -6,6 +6,13 @@ import { setupSwagger } from '@/infrastructure/swagger/setup-swagger';
 import { ROUTES_EXCLUDED_FROM_PREFIX } from './app-routes';
 
 export function configureApp(app: INestApplication, env: EnvConfig): void {
+  if (env.TRUST_PROXY > 0) {
+    const instance = app.getHttpAdapter().getInstance() as {
+      set?: (setting: string, value: unknown) => void;
+    };
+    instance.set?.('trust proxy', env.TRUST_PROXY);
+  }
+
   app.use(helmet());
   app.use(cookieParser());
   app.enableCors({

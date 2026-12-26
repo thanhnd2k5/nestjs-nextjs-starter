@@ -1,0 +1,14 @@
+*
+!package.json
+!pnpm-lock.yaml
+!prisma.config.ts
+!prisma/
+!prisma/**
+!nest-cli.json
+!tsconfig*.json
+!src/
+!src/**
+src/generated/
+**/.env*
+**/*.pem
+**/*.key

@@ -1,94 +1,24 @@
-# Architecture
+# API architecture
 
-## Layer overview
+## Request lifecycle
 
-```
-src/
-├── config/           # Env validation (Zod), feature flags
-├── common/           # Exceptions, filters, interceptors, DTOs, decorators
-├── infrastructure/   # Logger, health, swagger, crypto, throttler
-└── modules/
-    ├── app/          # Root controller (always on)
-    └── _optional/    # Prisma, Redis, BullMQ, Auth — toggled via env
-```
+`main.ts` loads the environment before module registration. `src/config/env.schema.ts` validates flags and dependencies. `configureApp` installs Helmet, cookie parsing, CORS, the optional prefix, validation and Swagger. Tests reuse this bootstrap.
 
-## Core (always enabled)
+`AppModule` provides the throttler, logging, response transformation and global exception handling. With auth enabled, JWT and role guards also run globally. Mark public handlers with `@Public()`. Add `@Roles('admin')` to restrict an authenticated handler. Auth-dependent domain modules should refuse to start when auth is off.
 
-- **Config**: Zod validation at boot; fail fast on invalid env
-- **Bootstrap**: Shared `configureApp()` used by `main.ts` and E2E tests (Helmet, CORS, ValidationPipe, Swagger)
-- **Logging**: Pino structured JSON (pretty in dev)
-- **Errors**: `GlobalExceptionFilter` → `{ success: false, error: { code, message } }` (500 details hidden in production)
-- **Responses**: `TransformInterceptor` → `{ success: true, data, meta? }`
-- **Health**: `GET /health` via Terminus (+ optional DB/Redis checks via registry pattern)
-- **Security**: Helmet, CORS, global ValidationPipe, rate limiting (Redis-backed when `FEATURE_REDIS=true`); health excluded from throttling
-- **Secrets**: Dev-only fallbacks for encryption; production requires `ENCRYPTION_SECRET` (min 32 chars)
-- **Shutdown**: `enableShutdownHooks()` — Prisma/Redis disconnect on SIGTERM
-- **Swagger**: `GET /docs` when `SWAGGER_ENABLED=true` (defaults off in production)
-- **API prefix**: Optional `API_PREFIX` env (e.g. `api` → routes under `/api/*`); `/health` and `/docs` stay at root
+| Contract | Result |
+| --- | --- |
+| Success | `{ success: true, data }` |
+| Pagination | Return `{ items, meta }` in a controller. The interceptor emits `{ success: true, data: items, meta }` |
+| Failure | `{ success: false, error: { code, message, details? } }` |
+| Liveness | `/health` and `/health/live` avoid database and Redis calls |
+| Readiness | `/health/ready` runs checks registered via `HealthIndicatorRegistry` for enabled services |
 
-## Health indicator registry
+Use `PaginationQueryDto` and `buildPaginationMeta` for lists. Define machine-readable errors in `common/constants/error-codes.ts`. Keep domain controllers, services and DTOs under `src/modules/<feature>`. Register optional adapters in `src/config/features.config.ts`. See [configuration](ENABLE_FEATURES.md).
 
-Optional modules register health checks via `HealthIndicatorRegistry` on module init — `HealthController` does not import Prisma/Redis directly. Add new infra checks by calling `registry.register()` in your module's `OnModuleInit`.
+## Sessions and workers
 
-## Optional modules
-
-Registered dynamically in `registerOptionalModules()` based on feature flags.
-
-See [ENABLE_FEATURES.md](./ENABLE_FEATURES.md).
-
-## Adding domain modules
-
-1. Create `src/modules/your-feature/`
-2. Follow NestJS module pattern: `module.ts`, `controller.ts`, `service.ts`, `dto/`
-3. Import module in `app.module.ts` (not in `_optional/`)
-4. Extend `AppException` for domain errors with machine-readable `code`
-
-## Common conventions (for domain modules)
-
-| File | Purpose |
-|------|---------|
-| `common/dto/api-response.dto.ts` | Swagger schemas for `{ success, data, error }` envelope |
-| `common/dto/pagination.dto.ts` | `PaginationQueryDto` + `buildPaginationMeta()` for list endpoints |
-| `common/constants/error-codes.ts` | Extend with domain-specific error codes |
-| `common/constants/http.constants.ts` | Shared HTTP constants (`REQUEST_ID_HEADER`) |
-
-## Swagger tags convention
-
-| Tag | Purpose |
-|-----|---------|
-| `app` | Root / meta endpoints |
-| `health` | Health checks |
-| `auth` | Authentication |
-| `users` | User profile |
-
-Domain modules add their own tags (`words`, `sessions`, etc.).
-
-## Request flow
-
-```
-HTTP Request
-  → ThrottlerGuard
-  → JwtAuthGuard (if FEATURE_AUTH)
-  → Controller
-  → Service
-  → TransformInterceptor (success wrap)
-  → Response
-```
-
-Errors bypass interceptor → `GlobalExceptionFilter`.
-
-## Auth module (reference implementation)
-
-When `FEATURE_AUTH=true`, JWT access + refresh cookie flow is provided as a **starting point**, not production-grade auth:
-
-- No refresh-token revocation store (logout clears cookie only)
-- No token rotation or device/session tracking
-- Extend with your own `RefreshToken` model or Redis denylist before production
-
-## BullMQ worker separation
-
-With `FEATURE_BULLMQ=true`, the module only wires **connection + default queue**. Processors belong in domain modules. For production with background jobs:
-
-1. Run API and worker as separate processes/containers when needed
-2. Share `REDIS_URL` and queue names
-3. API enqueues jobs; worker process imports processors without HTTP controllers
+- PostgreSQL stores a hash for each opaque refresh token. Rotation and revocation lock the same user row inside a transaction. The family identifier groups successive tokens from one sign-in. Reuse outside the grace period revokes that family.
+- A short-lived encrypted Redis result lets replicas respond consistently to an immediate retry. Redis also supplies shared throttling. Keep secrets identical within one deployment.
+- `worker.ts` starts a Nest application context without an HTTP listener. API-only producers share a bounded Redis client. Workers use separate connections. Scheduler registration uses a stable job ID.
+- The storage service offers `put`, `exists` and `delete`. Applications own resource authorization, upload size limits, object keys and retention rules.

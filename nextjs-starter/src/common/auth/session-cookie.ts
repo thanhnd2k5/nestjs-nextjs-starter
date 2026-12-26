@@ -1,6 +1,6 @@
 export const SESSION_COOKIE = 'auth_session';
 
-/** Client-side routing hint for middleware — NOT a security boundary. */
+/** Client-side routing hint for proxy.ts. The API enforces authorization. */
 export function setSessionCookie(): void {
   if (typeof document === 'undefined') {
     return;

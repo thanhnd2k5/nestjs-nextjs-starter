@@ -20,10 +20,29 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: `npm run start -- -p ${port}`,
-    url: baseURL,
-    reuseExistingServer: false,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      command: `pnpm exec next start -p ${port}`,
+      url: baseURL,
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+    ...(process.env.E2E_REAL_API === 'true'
+      ? [
+          {
+            command: 'node dist/main.js',
+            cwd: '../nestjs-starter',
+            url: new URL('/health/ready', process.env.NEXT_PUBLIC_API_URL!).toString(),
+            reuseExistingServer: false,
+            timeout: 60_000,
+            env: {
+              NODE_ENV: 'test',
+              APP_MODE: 'api',
+              CORS_ORIGINS: baseURL,
+              PORT: new URL(process.env.NEXT_PUBLIC_API_URL!).port,
+            },
+          },
+        ]
+      : []),
+  ],
 });

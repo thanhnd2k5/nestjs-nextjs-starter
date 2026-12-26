@@ -9,7 +9,7 @@ export function setupSwagger(app: INestApplication, env: EnvConfig): void {
 
   const config = new DocumentBuilder()
     .setTitle(env.APP_NAME)
-    .setDescription('NestJS Starter API')
+    .setDescription(env.APP_NAME + ' API')
     .setVersion(env.APP_VERSION)
     .addBearerAuth()
     .build();

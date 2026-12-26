@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
-import { ENV_CONFIG } from '@/config/features.config';
+import { ENV_CONFIG } from '@/config/config.constants';
 import { EnvConfig } from '@/config/env.schema';
 
 const ALGORITHM = 'aes-256-gcm';
@@ -41,11 +41,7 @@ export class EncryptionService {
   }
 
   decrypt(payload: EncryptedPayload): string {
-    const decipher = createDecipheriv(
-      ALGORITHM,
-      this.key,
-      Buffer.from(payload.iv, 'base64'),
-    );
+    const decipher = createDecipheriv(ALGORITHM, this.key, Buffer.from(payload.iv, 'base64'));
     decipher.setAuthTag(Buffer.from(payload.authTag, 'base64'));
     const decrypted = Buffer.concat([
       decipher.update(Buffer.from(payload.ciphertext, 'base64')),

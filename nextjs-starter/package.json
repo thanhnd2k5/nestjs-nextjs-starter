@@ -1,18 +1,27 @@
 {
   "name": "nextjs-starter",
-  "version": "1.0.0",
+  "version": "2.0.0-rc.1",
   "description": "Reusable Next.js starter base with optional feature modules",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@10.34.4",
   "engines": {
-    "node": ">=20"
+    "node": "^22.12.0 || ^24.0.0 || >=26.0.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "@parcel/watcher",
       "sharp"
-    ]
+    ],
+    "overrides": {
+      "semver@6": "^6.3.2",
+      "semver@7": "^7.8.6",
+      "browserslist@4": "^4.28.7",
+      "baseline-browser-mapping@2": "^2.11.0",
+      "js-yaml@4": "^4.3.2",
+      "cross-spawn@7": "^7.1.1",
+      "source-map-js@1": "^1.2.2"
+    }
   },
   "scripts": {
     "dev": "next dev",
@@ -22,28 +31,29 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "validate": "pnpm run lint && pnpm run test && pnpm run build && pnpm run test:e2e"
+    "validate": "pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:e2e",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.90.12",
-    "axios": "^1.13.2",
+    "axios": "^1.23.0",
     "dexie": "^4.2.1",
-    "next": "16.2.10",
-    "next-intl": "^4.5.8",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "zod": "^4.1.13",
+    "next": "16.5.3",
+    "next-intl": "^4.17.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7",
     "zustand": "^5.0.9"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",
     "@types/jsdom": "^27.0.0",
-    "@types/node": "^20",
+    "@types/node": "^24.0.0",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^5.1.2",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "eslint-config-next": "16.5.3",
     "jsdom": "^27.3.0",
     "typescript": "^5",
     "vitest": "^4.0.15"

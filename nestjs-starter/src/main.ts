@@ -2,11 +2,12 @@ import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
-import { ENV_CONFIG } from './config/features.config';
+import { ENV_CONFIG } from './config/config.constants';
 import { EnvConfig } from './config/env.schema';
 import { configureApp } from './bootstrap/configure-app';
 
 async function bootstrap() {
+  if (process.env.APP_MODE === 'worker') throw new Error('Use the worker entry point');
   const app = await NestFactory.create(AppModule, { bufferLogs: true });
   app.enableShutdownHooks();
 

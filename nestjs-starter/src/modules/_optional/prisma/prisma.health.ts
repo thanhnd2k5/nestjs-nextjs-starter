@@ -12,8 +12,8 @@ export class PrismaHealthIndicator extends HealthIndicator {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       return this.getStatus(key, true);
-    } catch (error) {
-      throw this.getStatus(key, false, { message: (error as Error).message });
+    } catch {
+      return this.getStatus(key, false);
     }
   }
 }

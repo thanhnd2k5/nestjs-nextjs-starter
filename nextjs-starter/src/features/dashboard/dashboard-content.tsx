@@ -16,7 +16,7 @@ export function DashboardContent() {
   return (
     <main className={styles.main}>
       <h1>{t('title')}</h1>
-      {user ? <p>{t('welcome', { email: user.email })}</p> : null}
+      {user ? <p>{t('welcome', { email: user.email ?? user.name })}</p> : null}
       <p className={styles.placeholder}>{t('placeholder')}</p>
 
       <nav className={styles.nav}>

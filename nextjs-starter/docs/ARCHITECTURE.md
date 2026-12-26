@@ -15,62 +15,14 @@ src/
 └── app/              # Next.js App Router pages
 ```
 
-## Core (always enabled)
+## Data and routing
 
-- **Config**: Zod validation at build/dev; fail fast on invalid env
-- **API client**: Axios with `{ success, data, error }` envelope unwrap
-- **Errors**: `ApiError` with machine-readable `code` (mirrors nestjs-starter)
-- **i18n**: next-intl with `[locale]` routing (`vi`, `en`)
-- **State**: TanStack Query for server state; Zustand for auth (when enabled)
-- **UI**: CSS Modules primitives (`Button`, `Input`, `LoadingSpinner`)
+The App Router uses next-intl with vi and en locales. src/proxy.ts handles locale routing and redirects based on the auth_session hint. The API enforces authorization on protected resources. TanStack Query stores server data. Zustand keeps the access token in memory.
 
-## Optional modules
-
-Enabled via env flags. See [ENABLE_FEATURES.md](./ENABLE_FEATURES.md).
-
-| Flag | Provides |
-|------|----------|
-| `FEATURE_AUTH` | Login/register, auth store, middleware guard, refresh flow |
-| `FEATURE_API_PROXY` | `/api/*` → NestJS proxy (**dev only**, path allowlist) |
-| `FEATURE_OFFLINE` | Dexie IndexedDB stub |
-
-**Core (not a flag):** i18n via next-intl — `NEXT_PUBLIC_DEFAULT_LOCALE` (`vi` | `en`)
-
-## Request flow (with auth)
-
-```
-Browser
-  → middleware (locale + auth_session routing hint)
-  → Page (Server/Client Component)
-  → AuthGuard (client — validates access token)
-  → api-client (Bearer token + credentials)
-  → NestJS API (or /api proxy in dev)
-  → TransformInterceptor { success, data }
-```
-
-On 401 (except `INVALID_CREDENTIALS`, and never on `/auth/*` endpoints):
-
-```
-api-client → authStore.refreshToken() → POST /auth/refresh (cookie)
-           → retry original request once
-```
-
-## Auth security model
-
-- **access_token**: in-memory only (Zustand) — never localStorage
-- **refresh_token**: httpOnly cookie from NestJS
-- **auth_session cookie**: client-set **routing hint only** (not HttpOnly, not a security boundary). Middleware uses it to redirect unauthenticated users; `AuthGuard` enforces real auth via API token.
-- **AuthGuard**: client-side guard — redirects to login when no valid session
-
-### Production deployment patterns
-
-| Pattern | Setup | Refresh cookie |
-|---------|-------|----------------|
-| **Same-origin (recommended)** | Vercel rewrites `/api/*` → backend | Cookie on same site — works with `SameSite=Lax` |
-| **Cross-origin** | `NEXT_PUBLIC_API_URL=https://api.example.com` | Requires backend `SameSite=None; Secure` + CORS credentials |
-| **Dev proxy** | `FEATURE_API_PROXY=true` | Proxy rewrites `Set-Cookie` paths to `/api/auth/*` |
-
-**Rebuild required** after changing feature flags — `NEXT_PUBLIC_*` values are baked at build time via `next.config.ts`.
+- Browser calls use Axios, credentials and x-client-type web. API responses unwrap to data, or to { items, meta } for paginated arrays.
+- Hydration and eligible 401 responses share an in-flight refresh per browser context. REFRESH_RACE is retried once. A definitive failure clears local auth state. The server stores the refresh token in an HttpOnly cookie named refresh_token_v2.
+- Prefer a same-site HTTPS deployment. If the backend handles /api/auth, preserve that path at the ingress so the cookie reaches refresh and logout. Allow the exact web origin on the server. Review CSRF protection and browser cookie restrictions before enabling cross-site cookies.
+- Public settings are read at build time. See [feature configuration](ENABLE_FEATURES.md) for the development proxy and optional offline store.
 
 ## Adding domain features
 
@@ -97,7 +49,7 @@ api-client → authStore.refreshToken() → POST /auth/refresh (cookie)
 ## Do not modify (extend instead)
 
 - `lib/api-client.ts` — add domain API functions in `features/*/api.ts`
-- `middleware.ts` — add routes via `common/constants/routes.ts`
+- `proxy.ts` — add routes via `common/constants/routes.ts`
 - `config/env.schema.ts` — add env vars with Zod validation
 
 Domain errors map to user-facing messages via `messages/*.json` `errors` namespace.

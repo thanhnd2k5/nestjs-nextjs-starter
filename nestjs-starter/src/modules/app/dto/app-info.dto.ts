@@ -12,13 +12,19 @@ export class FeatureFlagsDto {
 
   @ApiProperty()
   auth!: boolean;
+
+  @ApiProperty()
+  guest!: boolean;
+
+  @ApiProperty()
+  storage!: boolean;
 }
 
 export class AppInfoDto {
   @ApiProperty({ example: 'nestjs-starter' })
   name!: string;
 
-  @ApiProperty({ example: '1.0.0' })
+  @ApiProperty({ example: '2.0.0' })
   version!: string;
 
   @ApiProperty({ type: FeatureFlagsDto })

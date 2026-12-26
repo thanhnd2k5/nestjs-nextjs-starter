@@ -40,7 +40,11 @@ export interface AppInfo {
 
 export interface UserProfile {
   id: string;
-  email: string;
+  email: string | null;
+  role: 'user' | 'admin';
+  name: string;
+  avatarUrl: string | null;
+  isGuest: boolean;
   createdAt: string;
 }
 

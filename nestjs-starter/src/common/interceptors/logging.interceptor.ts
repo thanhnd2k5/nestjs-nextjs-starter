@@ -1,6 +1,8 @@
 import {
   CallHandler,
   ExecutionContext,
+  HttpException,
+  HttpStatus,
   Injectable,
   NestInterceptor,
 } from '@nestjs/common';
@@ -32,19 +34,22 @@ export class LoggingInterceptor implements NestInterceptor {
           this.logger.info({
             requestId,
             method: request.method,
-            path: request.url,
+            path: request.path,
             statusCode: response.statusCode,
             durationMs: Date.now() - start,
           });
         },
         error: (error: Error) => {
+          const statusCode =
+            error instanceof HttpException ? error.getStatus() : HttpStatus.INTERNAL_SERVER_ERROR;
+
           this.logger.error({
             requestId,
             method: request.method,
-            path: request.url,
-            statusCode: response.statusCode,
+            path: request.path,
+            statusCode,
             durationMs: Date.now() - start,
-            error: error.message,
+            error: error.name,
           });
         },
       }),

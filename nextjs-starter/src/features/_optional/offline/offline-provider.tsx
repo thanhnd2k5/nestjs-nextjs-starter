@@ -9,7 +9,11 @@ interface OfflineProviderProps {
 
 export function OfflineProvider({ children }: OfflineProviderProps) {
   useEffect(() => {
-    void getLocalDb().open();
+    void getLocalDb()
+      .open()
+      .catch(() => {
+        console.warn('Offline storage is unavailable.');
+      });
   }, []);
 
   return <>{children}</>;

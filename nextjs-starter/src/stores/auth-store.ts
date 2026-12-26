@@ -4,7 +4,8 @@ import { create } from 'zustand';
 import { clearSessionCookie, setSessionCookie } from '@/common/auth/session-cookie';
 import { clientEnv } from '@/config/env.client';
 import type { AuthTokens, UserProfile } from '@/common/types/api.types';
-import { api, setAuthStoreGetter } from '@/lib/api-client';
+import { isDefinitiveAuthFailure } from '@/lib/api-auth';
+import { api, setAuthStoreGetter, tryRefreshToken } from '@/lib/api-client';
 
 interface AuthState {
   user: UserProfile | null;
@@ -62,15 +63,17 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
 
       try {
-        await get().refreshToken();
+        await tryRefreshToken();
         const user = await get().fetchProfile();
         const token = get().accessToken;
         if (token) {
           get().setAuth(token, user);
         }
         set({ isHydrated: true });
-      } catch {
-        get().clearAuth();
+      } catch (error) {
+        if (isDefinitiveAuthFailure(error)) {
+          get().clearAuth();
+        }
         set({ isHydrated: true });
       }
     },

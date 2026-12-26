@@ -1,7 +1,7 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from '@/common/decorators/public.decorator';
-import { ENV_CONFIG } from '@/config/features.config';
+import { ENV_CONFIG } from '@/config/config.constants';
 import { EnvConfig, getFeatureFlags } from '@/config/env.schema';
 import { AppInfoDto } from './dto/app-info.dto';
 

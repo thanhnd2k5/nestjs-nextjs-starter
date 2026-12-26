@@ -8,3 +8,9 @@ coverage
 .idea
 .vscode
 .pnpm-debug.log*
+
+src/generated/
+.env.*
+!.env.example
+*.pem
+*.key

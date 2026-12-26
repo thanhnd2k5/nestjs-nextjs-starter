@@ -1,8 +1,7 @@
-import { Global, Inject, Module, OnModuleDestroy } from '@nestjs/common';
+import { Global, Inject, Module, OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
-import { ENV_CONFIG } from '@/config/features.config';
+import { ENV_CONFIG, REDIS_CLIENT } from '@/config/config.constants';
 import { EnvConfig } from '@/config/env.schema';
-import { REDIS_CLIENT } from '@/config/config.constants';
 import { RedisHealthRegistrar } from './redis-health.registrar';
 
 @Global()
@@ -12,8 +11,12 @@ import { RedisHealthRegistrar } from './redis-health.registrar';
       provide: REDIS_CLIENT,
       inject: [ENV_CONFIG],
       useFactory: (env: EnvConfig) => {
+        // Fail fast on HTTP hot paths (BullMQ workers use its own connection with maxRetriesPerRequest: null).
         return new Redis(env.REDIS_URL!, {
-          maxRetriesPerRequest: null,
+          maxRetriesPerRequest: 2,
+          commandTimeout: 2_000,
+          connectTimeout: 5_000,
+          disconnectTimeout: 500,
         });
       },
     },
@@ -21,10 +24,10 @@ import { RedisHealthRegistrar } from './redis-health.registrar';
   ],
   exports: [REDIS_CLIENT],
 })
-export class RedisModule implements OnModuleDestroy {
+export class RedisModule implements OnApplicationShutdown {
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
 
-  async onModuleDestroy(): Promise<void> {
-    await this.redis.quit();
+  onApplicationShutdown(): void {
+    this.redis.disconnect();
   }
 }

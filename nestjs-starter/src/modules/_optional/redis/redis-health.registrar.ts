@@ -1,8 +1,8 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 import { HealthIndicatorResult } from '@nestjs/terminus';
+import Redis from 'ioredis';
 import { REDIS_CLIENT } from '@/config/config.constants';
 import { HealthIndicatorRegistry } from '@/infrastructure/health/health-indicator.registry';
-import Redis from 'ioredis';
 
 @Injectable()
 export class RedisHealthRegistrar implements OnModuleInit {
@@ -13,10 +13,16 @@ export class RedisHealthRegistrar implements OnModuleInit {
 
   onModuleInit(): void {
     this.registry.register(async (): Promise<HealthIndicatorResult> => {
-      const pong = await this.redis.ping();
-      return {
-        redis: { status: pong === 'PONG' ? 'up' : 'down' },
-      };
+      try {
+        const pong = await this.redis.ping();
+        return {
+          redis: { status: pong === 'PONG' ? 'up' : 'down' },
+        };
+      } catch {
+        return {
+          redis: { status: 'down' },
+        };
+      }
     });
   }
 }

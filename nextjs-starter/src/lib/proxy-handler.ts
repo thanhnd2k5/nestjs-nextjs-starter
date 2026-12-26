@@ -39,6 +39,12 @@ export async function handleApiProxy(
     );
   }
 
+  if (pathSegments.some((p) => !p || p === '.' || p === '..' || /[\\/?#%]/.test(p))) {
+    return NextResponse.json(
+      { success: false, error: { code: 'FORBIDDEN', message: 'Invalid path' } },
+      { status: 403 },
+    );
+  }
   const targetPath = pathSegments.join('/');
 
   if (!isProxyPathAllowed(targetPath)) {
@@ -48,7 +54,7 @@ export async function handleApiProxy(
     );
   }
 
-  const url = new URL(targetPath, env.API_PROXY_TARGET);
+  const url = new URL(targetPath, env.API_PROXY_TARGET.replace(/\/+$/, '') + '/');
   url.search = request.nextUrl.search;
 
   const headers = new Headers();
@@ -66,6 +72,7 @@ export async function handleApiProxy(
     headers,
     body,
     credentials: 'include',
+    redirect: 'manual',
   });
 
   const responseHeaders = rewriteProxyResponseHeaders(response.headers);
@@ -83,7 +90,10 @@ function rewriteProxyResponseHeaders(headers: Headers): Headers {
     if (key.toLowerCase() === 'set-cookie') {
       return;
     }
-    if (!HOP_BY_HOP_HEADERS.has(key.toLowerCase())) {
+    if (
+      !HOP_BY_HOP_HEADERS.has(key.toLowerCase()) &&
+      !['content-encoding', 'content-length'].includes(key.toLowerCase())
+    ) {
       rewritten.set(key, value);
     }
   });
@@ -97,8 +107,5 @@ function rewriteProxyResponseHeaders(headers: Headers): Headers {
 
 /** Rewrite backend cookie paths so browsers send them on /api/* requests. */
 export function rewriteSetCookiePath(cookie: string): string {
-  return cookie
-    .replace(/Path=\/auth\//gi, 'Path=/api/auth/')
-    .replace(/Path=\/auth"/gi, 'Path=/api/auth"')
-    .replace(/Path=\/auth;/gi, 'Path=/api/auth;');
+  return cookie.replace(/Path=\/(?:[\w-]+\/)*auth(?=\/|;|$)/i, 'Path=/api/auth');
 }

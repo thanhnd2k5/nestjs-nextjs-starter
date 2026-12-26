@@ -2,6 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { envSchema, getFeatureFlags } from '@/config/env.schema';
 
 describe('envSchema', () => {
+  it('rejects incorrect flags and production proxy mode', () => {
+    expect(envSchema.safeParse({ FEATURE_AUTH: 'ture' }).success).toBe(false);
+    expect(
+      envSchema.safeParse({
+        NODE_ENV: 'production',
+        FEATURE_API_PROXY: true,
+        API_PROXY_TARGET: 'http://localhost',
+      }).success,
+    ).toBe(false);
+  });
+
   it('parses core defaults', () => {
     const result = envSchema.safeParse({
       NODE_ENV: 'test',

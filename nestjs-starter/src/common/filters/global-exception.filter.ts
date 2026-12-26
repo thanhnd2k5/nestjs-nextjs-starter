@@ -10,7 +10,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { Request, Response } from 'express';
 import { AppException } from '../exceptions/app.exception';
 import { ErrorCodes } from '../constants/error-codes';
-import { ENV_CONFIG } from '@/config/features.config';
+import { ENV_CONFIG } from '@/config/config.constants';
 import { EnvConfig } from '@/config/env.schema';
 
 @Catch()
@@ -37,6 +37,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       code = exception.code;
       message = exception.message;
       details = exception.details;
+
+      if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+        this.logger.error({ code, path: request.path }, 'Server AppException');
+        if (this.env.NODE_ENV === 'production') {
+          message = 'Internal server error';
+          details = undefined;
+        }
+      }
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const exceptionResponse = exception.getResponse();
@@ -63,7 +71,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         details = undefined;
       }
     } else if (exception instanceof Error) {
-      this.logger.error({ err: exception, path: request.url }, 'Unhandled exception');
+      this.logger.error({ err: exception, path: request.path }, 'Unhandled exception');
       if (this.env.NODE_ENV !== 'production') {
         message = exception.message;
       }
@@ -91,6 +99,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         return ErrorCodes.NOT_FOUND;
       case HttpStatus.CONFLICT:
         return ErrorCodes.CONFLICT;
+      case HttpStatus.TOO_MANY_REQUESTS:
+        return ErrorCodes.TOO_MANY_REQUESTS;
+      case HttpStatus.SERVICE_UNAVAILABLE:
+        return ErrorCodes.SERVICE_UNAVAILABLE;
       default:
         return ErrorCodes.INTERNAL_ERROR;
     }

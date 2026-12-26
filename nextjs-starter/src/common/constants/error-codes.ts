@@ -6,6 +6,7 @@ export const ErrorCodes = {
   CONFLICT: 'CONFLICT',
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  REFRESH_RACE: 'REFRESH_RACE',
 } as const;
 
 export type ErrorCode = (typeof ErrorCodes)[keyof typeof ErrorCodes];

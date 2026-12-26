@@ -2,28 +2,28 @@
 
 import Dexie, { type Table } from 'dexie';
 
-export interface PendingAttempt {
+export interface PendingMutation {
   id?: number;
-  sessionId: string;
+  resourceKey: string;
   syncedAt?: string;
   payload: Record<string, unknown>;
 }
 
-export interface CachedQuizPool {
-  wordId: string;
+export interface CachedResource {
+  resourceKey: string;
   cachedAt: string;
   data: Record<string, unknown>;
 }
 
 class LocalDatabase extends Dexie {
-  pendingAttempts!: Table<PendingAttempt, number>;
-  cachedQuizPools!: Table<CachedQuizPool, string>;
+  pendingMutations!: Table<PendingMutation, number>;
+  cachedResources!: Table<CachedResource, string>;
 
   constructor() {
-    super('NextjsStarterLocal');
+    super('NextjsStarterLocalV2');
     this.version(1).stores({
-      pendingAttempts: '++id, sessionId, syncedAt',
-      cachedQuizPools: 'wordId, cachedAt',
+      pendingMutations: '++id, resourceKey, syncedAt',
+      cachedResources: 'resourceKey, cachedAt',
     });
   }
 }

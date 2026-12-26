@@ -5,13 +5,14 @@ import axios, {
 } from 'axios';
 import { ErrorCodes } from '@/common/constants/error-codes';
 import { ApiError } from '@/common/errors/api-error';
-import type {
-  ApiErrorResponse,
-  ApiSuccessResponse,
-} from '@/common/types/api.types';
+import type { ApiErrorResponse, ApiSuccessResponse } from '@/common/types/api.types';
 import { clientEnv } from '@/config/env.client';
-import { shouldAttemptTokenRefresh } from '@/lib/api-auth';
-import { isApiEnvelope, unwrapApiResponse } from '@/lib/api-response';
+import {
+  isDefinitiveAuthFailure,
+  refreshWithRaceRetry,
+  shouldAttemptTokenRefresh,
+} from '@/lib/api-auth';
+import { isApiEnvelope, unwrapHttpResponse } from '@/lib/api-response';
 
 type AuthStoreGetter = () => {
   accessToken: string | null;
@@ -34,7 +35,7 @@ function getBaseUrl(): string {
 
 let refreshPromise: Promise<void> | null = null;
 
-async function tryRefreshToken(): Promise<void> {
+export async function tryRefreshToken(): Promise<void> {
   if (!authStoreGetter) {
     throw new ApiError({
       code: ErrorCodes.UNAUTHORIZED,
@@ -43,11 +44,10 @@ async function tryRefreshToken(): Promise<void> {
   }
 
   if (!refreshPromise) {
-    refreshPromise = authStoreGetter()
-      .refreshToken()
-      .finally(() => {
-        refreshPromise = null;
-      });
+    const { refreshToken } = authStoreGetter();
+    refreshPromise = refreshWithRaceRetry(refreshToken).finally(() => {
+      refreshPromise = null;
+    });
   }
 
   await refreshPromise;
@@ -59,6 +59,7 @@ function createAxiosInstance(): AxiosInstance {
     withCredentials: true,
     headers: {
       'Content-Type': 'application/json',
+      'x-client-type': 'web',
     },
   });
 
@@ -74,7 +75,7 @@ function createAxiosInstance(): AxiosInstance {
     (response) => {
       const body = response.data;
       if (isApiEnvelope(body)) {
-        return { ...response, data: unwrapApiResponse(body) };
+        return { ...response, data: unwrapHttpResponse(body) };
       }
       return response;
     },
@@ -99,8 +100,11 @@ function createAxiosInstance(): AxiosInstance {
         try {
           await tryRefreshToken();
           return instance.request(originalConfig);
-        } catch {
-          authStoreGetter().clearAuth();
+        } catch (refreshError) {
+          if (isDefinitiveAuthFailure(refreshError)) {
+            authStoreGetter().clearAuth();
+          }
+          throw refreshError;
         }
       }
 

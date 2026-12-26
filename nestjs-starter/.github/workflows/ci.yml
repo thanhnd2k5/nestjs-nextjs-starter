@@ -1,97 +1,100 @@
-name: CI
+name: nestjs-starter
 
 on:
   push:
     branches: [main, master]
   pull_request:
-    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: '1'
 
 jobs:
-  test-core:
-    name: test (core)
+  core:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
-
+          version: 10.34.4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
-
+          cache-dependency-path: 'pnpm-lock.yaml'
       - run: pnpm install --frozen-lockfile
-      - run: cp .env.example .env
-      - run: pnpm run lint
-      - run: pnpm test
-      - run: pnpm run test:e2e
-      - run: pnpm run build
+      - run: pnpm run validate
 
-  test-full:
-    name: test (full)
+  auth:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: nestjs_starter_test
-        ports:
-          - 5432:5432
+          POSTGRES_DB: starter_test
+        ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
+          --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
         image: redis:7-alpine
-        ports:
-          - 6379:6379
+        ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/starter_test
+      REDIS_URL: redis://127.0.0.1:6379
+      FEATURE_PRISMA: 'true'
+      FEATURE_REDIS: 'true'
+      FEATURE_BULLMQ: 'true'
+      FEATURE_GUEST: 'true'
+      JWT_ACCESS_SECRET: ci-only-ephemeral-access-aaaaaaaaaaaaaaaa
+      ENCRYPTION_SECRET: ci-only-ephemeral-crypto-bbbbbbbbbbbbbbbb
+      FEATURE_AUTH: 'true'
     steps:
       - uses: actions/checkout@v4
-
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
-
+          version: 10.34.4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: pnpm
-
+          cache-dependency-path: 'pnpm-lock.yaml'
       - run: pnpm install --frozen-lockfile
+      - run: pnpm run db:migrate:deploy
+      - run: pnpm run validate
 
-      - name: Configure env (full)
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API, worker and migration images
+        working-directory: .
         run: |
-          cat > .env <<EOF
-          NODE_ENV=test
-          PORT=3000
-          FEATURE_PRISMA=true
-          FEATURE_REDIS=true
-          FEATURE_BULLMQ=true
-          FEATURE_AUTH=true
-          DATABASE_URL=postgresql://postgres:postgres@localhost:5432/nestjs_starter_test
-          REDIS_URL=redis://localhost:6379
-          JWT_ACCESS_SECRET=test-access-secret-min-32-characters
-          JWT_REFRESH_SECRET=test-refresh-secret-min-32-characters
-          ENCRYPTION_SECRET=test-encryption-secret-32-characters
-          SWAGGER_ENABLED=false
-          EOF
-
-      - run: pnpm exec prisma migrate deploy
-      - run: pnpm run lint
-      - run: pnpm test
-      - run: pnpm run test:e2e
-      - run: pnpm run build
+          docker build --target api -t starter2-check:api .
+          docker build --target worker -t starter2-check:worker .
+          docker build --target migrator -t starter2-check:migrator .
+      - name: Exercise production images on two replicas
+        working-directory: .
+        run: |
+          export COMPOSE_FILE=docker/compose.smoke.yml COMPOSE_PROJECT_NAME=starter_smoke
+          trap "docker compose down" EXIT
+          docker compose up -d
+          docker compose exec -T api node --input-type=module - http://api:3001 http://second:3001 < test/smoke-replicas.mjs
+          for attempt in {1..15}; do
+            if docker compose exec -T redis redis-cli --scan --pattern "bull:auth-cleanup:repeat:*" | grep -q daily-auth-cleanup; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker compose logs worker
+          exit 1

@@ -1,48 +1,14 @@
-# nestjs-starter
+# NestJS Starter v2
 
-**Repo độc lập** — NestJS API base với optional infra modules (Prisma, Redis, BullMQ, Auth).
+Node.js 24 và pnpm 10.34.4. Chạy trong thư mục này.
 
-## Quick start
-
-Requires [pnpm](https://pnpm.io/installation) 10+:
-
-```bash
-# Node 24 trở xuống (corepack có sẵn)
-corepack enable
-
-# Node 25+ (corepack không còn đi kèm Node)
-npm install -g pnpm@10.34.4
-```
-
-```bash
-cp .env.example .env
-pnpm install
+```sh
+pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
-- http://localhost:3000 — API info
-- http://localhost:3000/docs — Swagger (when enabled)
-- http://localhost:3000/health — Health check
+API mặc định tại http://localhost:3001. Cấu hình tối giản có `/`, `/health/live`, `/health/ready`, `/docs`, log Pino, validation, CORS và rate limit. Để bật thêm chức năng, sao chép `.env.example` thành `.env` và xem [cấu hình](docs/ENABLE_FEATURES.md).
 
-## Feature flags
+`pnpm run validate` chạy lint, typecheck, Jest, E2E rồi build. Dùng môi trường test riêng khi bật hạ tầng. Các bài test có thể ghi dữ liệu. Dockerfile có ba target `api`, `worker` và `migrator`.
 
-| Module | Env |
-|--------|-----|
-| Prisma | `FEATURE_PRISMA=true` + `DATABASE_URL` |
-| Redis | `FEATURE_REDIS=true` + `REDIS_URL` |
-| BullMQ | `FEATURE_BULLMQ=true` (requires Redis) |
-| Auth | `FEATURE_AUTH=true` (requires Prisma + JWT secrets) |
-
-See [docs/ENABLE_FEATURES.md](./docs/ENABLE_FEATURES.md).
-
-## Docker (local DB + Redis)
-
-```bash
-docker compose -f docker/docker-compose.yml --profile db --profile redis up -d
-```
-
-## Docs
-
-- [ARCHITECTURE.md](./docs/ARCHITECTURE.md)
-- [ENABLE_FEATURES.md](./docs/ENABLE_FEATURES.md)
-- [NEW_PROJECT.md](./docs/NEW_PROJECT.md)
+Đọc [kiến trúc](docs/ARCHITECTURE.md) và [checklist dự án](docs/NEW_PROJECT.md). Khi nâng từ v1, sao lưu và kiểm tra email trùng trước khi chuẩn hóa. Bản mới yêu cầu người dùng đăng nhập lại.

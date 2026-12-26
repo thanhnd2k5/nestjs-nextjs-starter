@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ThrottlerGuard } from '@nestjs/throttler';
 import { AppConfigModule } from './config/config.module';
 import { registerOptionalModules } from './config/features.config';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
@@ -9,6 +8,7 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { AppLoggerModule } from './infrastructure/logger/logger.module';
 import { HealthModule } from './infrastructure/health/health.module';
 import { CryptoModule } from './infrastructure/crypto/crypto.module';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { AppThrottlerModule } from './infrastructure/throttler/throttler.module';
 import { AppFeatureModule } from './modules/app/app.module';
 
